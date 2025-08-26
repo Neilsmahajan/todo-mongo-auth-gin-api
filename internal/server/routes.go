@@ -1,10 +1,15 @@
 package server
 
 import (
+	"context"
+	"encoding/json"
+	"io"
 	"net/http"
+	"time"
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/auth"
 )
 
 func (s *Server) RegisterRoutes() http.Handler {
@@ -18,8 +23,9 @@ func (s *Server) RegisterRoutes() http.Handler {
 	}))
 
 	r.GET("/", s.HelloWorldHandler)
-
 	r.GET("/health", s.healthHandler)
+	r.GET("/auth/google/login", s.GoogleLoginHandler)
+	r.GET("/auth/google/callback", s.GoogleCallbackHandler)
 
 	return r
 }
@@ -33,4 +39,52 @@ func (s *Server) HelloWorldHandler(c *gin.Context) {
 
 func (s *Server) healthHandler(c *gin.Context) {
 	c.JSON(http.StatusOK, s.db.Health())
+}
+
+func (s *Server) GoogleLoginHandler(c *gin.Context) {
+	url := auth.GoogleOauthConfig.AuthCodeURL("state-token")
+	c.Redirect(http.StatusTemporaryRedirect, url)
+}
+
+func (s *Server) GoogleCallbackHandler(c *gin.Context) {
+	state := c.Query("state")
+	if state != "state-token" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid state"})
+		return
+	}
+
+	code := c.Query("code")
+	token, err := auth.GoogleOauthConfig.Exchange(context.Background(), code)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not get user info"})
+		return
+	}
+
+	resp, err := http.Get("https://www.googleapis.com/oauth2/v2/userinfo?access_token=" + token.AccessToken)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not get user info"})
+		return
+	}
+	defer resp.Body.Close()
+
+	userData, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not read user data"})
+		return
+	}
+
+	var googleUser map[string]any
+	json.Unmarshal(userData, &googleUser)
+	userEmail := googleUser["email"].(string)
+
+	// Mint and sign jwt token
+	jwtToken, err := auth.CreateJWT(userEmail)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not create JWT"})
+		return
+	}
+
+	// Set JWT as HTTP-only cookie
+	c.SetCookie("token", jwtToken, int(time.Hour * 24), "/", "localhost", false, true)
+	c.JSON(http.StatusOK, gin.H{"message": "Login successful", "jwt_token": jwtToken})
 }

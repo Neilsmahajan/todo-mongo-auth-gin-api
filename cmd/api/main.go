@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/auth"
 	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/server"
 )
 
@@ -33,7 +34,7 @@ func gracefulShutdown(apiServer *http.Server, done chan bool) {
 }
 
 func main() {
-
+	auth.NewAuth()
 	server := server.NewServer()
 
 	done := make(chan bool, 1)
