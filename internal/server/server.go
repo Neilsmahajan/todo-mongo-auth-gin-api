@@ -9,7 +9,7 @@ import (
 
 	_ "github.com/joho/godotenv/autoload"
 
-	"todo-mongo-auth-gin-api/internal/database"
+	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/database"
 )
 
 type Server struct {

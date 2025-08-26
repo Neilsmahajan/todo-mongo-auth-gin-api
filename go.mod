@@ -1,4 +1,4 @@
-module todo-mongo-auth-gin-api
+module github.com/neilsmahajan/todo-mongo-auth-gin-api
 
 go 1.24.6
 
