@@ -39,6 +39,6 @@ func CreateJWT(email string) (string, error) {
 		"exp": time.Now().Add(time.Hour * 24).Unix(),
 	})
 
-	jwtSecret := os.Getenv("SESSION_SECRET")
+	jwtSecret := []byte(os.Getenv("SESSION_SECRET"))
 	return token.SignedString(jwtSecret)
 }

@@ -73,7 +73,7 @@ func (s *Server) GoogleCallbackHandler(c *gin.Context) {
 		return
 	}
 
-	var googleUser map[string]any
+	var googleUser map[string]interface{}
 	json.Unmarshal(userData, &googleUser)
 	userEmail := googleUser["email"].(string)
 
