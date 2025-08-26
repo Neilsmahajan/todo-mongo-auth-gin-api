@@ -10,13 +10,14 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/auth"
+	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/middleware"
 )
 
 func (s *Server) RegisterRoutes() http.Handler {
 	r := gin.Default()
 
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{"http://localhost:5173"}, // Add your frontend URL
+		AllowOrigins:     []string{"*"}, // Add your frontend URL
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"},
 		AllowHeaders:     []string{"Accept", "Authorization", "Content-Type"},
 		AllowCredentials: true, // Enable cookies/auth
@@ -24,9 +25,13 @@ func (s *Server) RegisterRoutes() http.Handler {
 
 	r.GET("/", s.HelloWorldHandler)
 	r.GET("/health", s.healthHandler)
+
 	r.GET("/auth/google/login", s.GoogleLoginHandler)
 	r.GET("/auth/google/callback", s.GoogleCallbackHandler)
 
+	protected := r.Group("/protected", s.ProtectedHandler)
+	protected.Use(middleware.AuthMiddleware())
+	protected.GET("/", )
 	return r
 }
 
@@ -73,7 +78,7 @@ func (s *Server) GoogleCallbackHandler(c *gin.Context) {
 		return
 	}
 
-	var googleUser map[string]interface{}
+	var googleUser map[string]any
 	json.Unmarshal(userData, &googleUser)
 	userEmail := googleUser["email"].(string)
 
@@ -87,4 +92,13 @@ func (s *Server) GoogleCallbackHandler(c *gin.Context) {
 	// Set JWT as HTTP-only cookie
 	c.SetCookie("token", jwtToken, int(time.Hour * 24), "/", "localhost", false, true)
 	c.JSON(http.StatusOK, gin.H{"message": "Login successful", "jwt_token": jwtToken})
+}
+
+func (s *Server) ProtectedHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
 }
