@@ -35,11 +35,13 @@ type User struct {
 var (
 	host = os.Getenv("BLUEPRINT_DB_HOST")
 	port = os.Getenv("BLUEPRINT_DB_PORT")
+	username = os.Getenv("BLUEPRINT_DB_USERNAME")
+	password = os.Getenv("BLUEPRINT_DB_ROOT_PASSWORD")
 	//database = os.Getenv("BLUEPRINT_DB_DATABASE")
 )
 
 func New() Service {
-	client, err := mongo.Connect(context.Background(), options.Client().ApplyURI(fmt.Sprintf("mongodb://mongo:mongo@%s:%s", host, port)))
+	client, err := mongo.Connect(context.Background(), options.Client().ApplyURI(fmt.Sprintf("mongodb://%s:%s@%s:%s", username, password, host, port)))
 
 	if err != nil {
 		log.Fatal(err)
@@ -66,7 +68,6 @@ func (s *service) Health() map[string]string {
 
 func (s *service) SaveOrUpdateUserInDB(googleUser map[string]any) error {
 	testDatabase := s.db.Database("test")
-	fmt.Printf("test database: %v", testDatabase)
 	collection := testDatabase.Collection("users")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
     defer cancel()
