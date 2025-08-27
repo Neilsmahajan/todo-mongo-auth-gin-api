@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 	"time"
 
@@ -81,6 +82,11 @@ func (s *Server) GoogleCallbackHandler(c *gin.Context) {
 	var googleUser map[string]any
 	json.Unmarshal(userData, &googleUser)
 	userEmail := googleUser["email"].(string)
+
+	// Create or update user in database
+	if err := s.db.SaveOrUpdateUserInDB(googleUser); err != nil {
+		log.Printf("error updating the database: %v", err)
+	}
 
 	// Mint and sign jwt token
 	jwtToken, err := auth.CreateJWT(userEmail)
