@@ -29,9 +29,9 @@ func (s *Server) RegisterRoutes() http.Handler {
 	r.GET("/auth/google/login", s.GoogleLoginHandler)
 	r.GET("/auth/google/callback", s.GoogleCallbackHandler)
 
-	protected := r.Group("/protected", s.ProtectedHandler)
+	protected := r.Group("/protected")
 	protected.Use(middleware.AuthMiddleware())
-	protected.GET("/", )
+	protected.GET("/", s.ProtectedHandler)
 	return r
 }
 
