@@ -39,7 +39,7 @@ var (
 )
 
 func New() Service {
-	client, err := mongo.Connect(context.Background(), options.Client().ApplyURI(fmt.Sprintf("mongodb://%s:%s", host, port)))
+	client, err := mongo.Connect(context.Background(), options.Client().ApplyURI(fmt.Sprintf("mongodb://mongo:mongo@%s:%s", host, port)))
 
 	if err != nil {
 		log.Fatal(err)
@@ -65,31 +65,34 @@ func (s *service) Health() map[string]string {
 }
 
 func (s *service) SaveOrUpdateUserInDB(googleUser map[string]any) error {
-	collection := s.db.Database("mongodb://localhost:27017/test").Collection("users")
-	var user User
-	filter := bson.M{"email": googleUser["email"].(string)}
-	err := collection.FindOne(context.Background(), filter).Decode(&user)
-	if err == mongo.ErrNoDocuments {
-		// User doesn't exist so add a new one
-		newUser := User{
-			Email: googleUser["email"].(string),
-			Name: googleUser["name"].(string),
-			GoogleID: googleUser["id"].(string),
-			CreatedAt: time.Now().Unix(),
-			UpdatedAt: time.Now().Unix(),
-		}
-		if _, err = collection.InsertOne(context.Background(), newUser); err != nil {
-			return fmt.Errorf("could not save user to database")
-		}
-		user = newUser
-	} else if err != nil {
-		return fmt.Errorf("database error: %v", err)
-	} else {
-		// User exists
-		update := bson.M{"$set": bson.M{"updated_at": time.Now().Unix()}}
-		if _, err := collection.UpdateOne(context.Background(), filter, update); err != nil {
-			return fmt.Errorf("failed to update user last login: %v", err)
-		}
-	}
-	return nil
+	testDatabase := s.db.Database("test")
+	fmt.Printf("test database: %v", testDatabase)
+	collection := testDatabase.Collection("users")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+    defer cancel()
+
+    filter := bson.M{"email": googleUser["email"].(string)}
+
+    // Use $set to update fields and create the document if it doesn't exist (upsert)
+    update := bson.M{
+        "$set": bson.M{
+            "name":      googleUser["name"].(string),
+            "google_id": googleUser["id"].(string),
+            "updated_at": time.Now().Unix(),
+        },
+        // $setOnInsert is used to set the 'createdAt' field only on document insertion
+        "$setOnInsert": bson.M{
+            "created_at": time.Now().Unix(),
+        },
+    }
+
+    // Set the upsert option to true
+    opts := options.Update().SetUpsert(true)
+
+    _, err := collection.UpdateOne(ctx, filter, update, opts)
+    if err != nil {
+        return fmt.Errorf("failed to save or update user: %w", err)
+    }
+
+    return nil
 }

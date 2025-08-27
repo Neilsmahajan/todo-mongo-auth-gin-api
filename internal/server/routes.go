@@ -83,9 +83,8 @@ func (s *Server) GoogleCallbackHandler(c *gin.Context) {
 	json.Unmarshal(userData, &googleUser)
 	userEmail := googleUser["email"].(string)
 
-	// Create or update user in database
 	if err := s.db.SaveOrUpdateUserInDB(googleUser); err != nil {
-		log.Printf("error updating the database: %v", err)
+		log.Printf("database error: %v", err)
 	}
 
 	// Mint and sign jwt token
