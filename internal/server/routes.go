@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/auth"
+	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/database"
 	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/middleware"
 )
 
@@ -33,6 +35,13 @@ func (s *Server) RegisterRoutes() http.Handler {
 	protected := r.Group("/protected")
 	protected.Use(middleware.AuthMiddleware())
 	protected.GET("/", s.ProtectedHandler)
+	protected.GET("/tasks", s.GetAllTasksHandler)
+	protected.POST("/tasks", s.AddATaskHandler)
+	protected.GET("/tasks/{id}", s.GetATaskHandler)
+	protected.PUT("/tasks/{id}", s.UpdateATaskHandler)
+	protected.DELETE("/tasks/{id}", s.DeleteATaskHandler)
+	protected.PUT("tasks/{id}/complete", s.CompleteATaskHandler)
+	protected.PUT("tasks/{id}/uncomplete", s.UncompleteATaskHandler)
 	return r
 }
 
@@ -95,11 +104,97 @@ func (s *Server) GoogleCallbackHandler(c *gin.Context) {
 	}
 
 	// Set JWT as HTTP-only cookie
-	c.SetCookie("token", jwtToken, int(time.Hour * 24), "/", "localhost", false, true)
+	c.SetCookie("token", jwtToken, int(time.Hour*24), "/", "localhost", false, true)
 	c.JSON(http.StatusOK, gin.H{"message": "Login successful", "jwt_token": jwtToken})
 }
 
+// Protected routes
 func (s *Server) ProtectedHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+}
+
+func (s *Server) GetAllTasksHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+}
+
+func (s *Server) AddATaskHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+	var input struct {
+		Description string `json:"description"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	newTask := &database.Task{
+		Description: input.Description,
+		Completed:   false,
+		UserEmail:   email.(string),
+		CreatedAt:   time.Now().Unix(),
+		UpdatedAt:   time.Now().Unix(),
+	}
+
+	if err := s.db.AddATaskInDB(newTask); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err})
+	}
+
+	c.JSON(http.StatusCreated, newTask)
+}
+
+func (s *Server) GetATaskHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+}
+
+func (s *Server) UpdateATaskHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+}
+
+func (s *Server) DeleteATaskHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+}
+
+func (s *Server) CompleteATaskHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+}
+
+func (s *Server) UncompleteATaskHandler(c *gin.Context) {
 	email, exists := c.Get("user_email")
 	if !exists {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})

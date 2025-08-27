@@ -17,6 +17,7 @@ import (
 type Service interface {
 	Health() map[string]string
 	SaveOrUpdateUserInDB(map[string]any) error
+	AddATaskInDB(*Task) error
 }
 
 type service struct {
@@ -32,9 +33,18 @@ type User struct {
 	UpdatedAt int64              `bson:"updated_at" json:"updated_at"`
 }
 
+type Task struct {
+	ID          primitive.ObjectID `bson:"_id,omitempty"`
+	Description string             `bson:"description,omitempty" json:"description,omitempty"`
+	Completed   bool               `bson:"completed" json:"completed"`
+	UserEmail   string             `bson:"email" json:"email"`
+	CreatedAt   int64              `bson:"created_at" json:"created_at"`
+	UpdatedAt   int64              `bson:"updated_at" json:"updated_at"`
+}
+
 var (
-	host = os.Getenv("BLUEPRINT_DB_HOST")
-	port = os.Getenv("BLUEPRINT_DB_PORT")
+	host     = os.Getenv("BLUEPRINT_DB_HOST")
+	port     = os.Getenv("BLUEPRINT_DB_PORT")
 	username = os.Getenv("BLUEPRINT_DB_USERNAME")
 	password = os.Getenv("BLUEPRINT_DB_ROOT_PASSWORD")
 	//database = os.Getenv("BLUEPRINT_DB_DATABASE")
@@ -67,33 +77,36 @@ func (s *service) Health() map[string]string {
 }
 
 func (s *service) SaveOrUpdateUserInDB(googleUser map[string]any) error {
-	testDatabase := s.db.Database("test")
-	collection := testDatabase.Collection("users")
+	collection := s.db.Database("test").Collection("users")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-    defer cancel()
+	defer cancel()
 
-    filter := bson.M{"email": googleUser["email"].(string)}
+	filter := bson.M{"email": googleUser["email"].(string)}
 
-    // Use $set to update fields and create the document if it doesn't exist (upsert)
-    update := bson.M{
-        "$set": bson.M{
-            "name":      googleUser["name"].(string),
-            "google_id": googleUser["id"].(string),
-            "updated_at": time.Now().Unix(),
-        },
-        // $setOnInsert is used to set the 'createdAt' field only on document insertion
-        "$setOnInsert": bson.M{
-            "created_at": time.Now().Unix(),
-        },
-    }
+	// Use $set to update fields and create the document if it doesn't exist (upsert)
+	update := bson.M{
+		"$set": bson.M{
+			"name":       googleUser["name"].(string),
+			"google_id":  googleUser["id"].(string),
+			"updated_at": time.Now().Unix(),
+		},
+		// $setOnInsert is used to set the 'createdAt' field only on document insertion
+		"$setOnInsert": bson.M{
+			"created_at": time.Now().Unix(),
+		},
+	}
 
-    // Set the upsert option to true
-    opts := options.Update().SetUpsert(true)
+	// Set the upsert option to true
+	opts := options.Update().SetUpsert(true)
 
-    _, err := collection.UpdateOne(ctx, filter, update, opts)
-    if err != nil {
-        return fmt.Errorf("failed to save or update user: %w", err)
-    }
+	_, err := collection.UpdateOne(ctx, filter, update, opts)
+	if err != nil {
+		return fmt.Errorf("failed to save or update user: %w", err)
+	}
 
-    return nil
+	return nil
+}
+
+func (s *service) AddATaskInDB(newTask *Task) error {
+	return nil
 }

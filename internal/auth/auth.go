@@ -33,10 +33,10 @@ func CreateJWT(email string) (string, error) {
 	if err := godotenv.Load(); err != nil {
 		log.Println("Error loading .env file, continuing anyway.")
 	}
-	
+
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"email": email,
-		"exp": time.Now().Add(time.Hour * 24).Unix(),
+		"exp":   time.Now().Add(time.Hour * 24).Unix(),
 	})
 
 	jwtSecret := []byte(os.Getenv("SESSION_SECRET"))
