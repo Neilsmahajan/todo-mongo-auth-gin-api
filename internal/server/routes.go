@@ -151,8 +151,15 @@ func (s *Server) GetAllTasksHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
 		return
 	}
+	userEmail := email.(string)
 
-	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+	tasks, err := s.db.GetAllTasksInDB(userEmail)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve tasks"})
+		return
+	}
+
+	c.JSON(http.StatusOK, tasks)
 }
 
 func (s *Server) AddATaskHandler(c *gin.Context) {
@@ -190,7 +197,28 @@ func (s *Server) GetATaskHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+	userEmail := email.(string)
+
+	taskID := c.Param("id")
+
+	task, err := s.db.GetATaskInDB(taskID, userEmail)
+	if err != nil {
+		// Check for a bad ID format
+		if err.Error() == "invalid task ID format: encoded string is not a valid hex representation" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid task ID format"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve task"})
+		return
+	}
+
+	// If no task was found (either it doesn't exist or doesn't belong to the user).
+	if task == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, task)
 }
 
 func (s *Server) UpdateATaskHandler(c *gin.Context) {

@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -18,7 +19,9 @@ type Service interface {
 	Health() map[string]string
 	GetUserByEmail(string) (*User, error)
 	SaveOrUpdateUserInDB(map[string]any) error
+	GetAllTasksInDB(string) ([]*Task, error)
 	AddATaskInDB(*Task) error
+	GetATaskInDB(string, string) (*Task, error)
 }
 
 type service struct {
@@ -121,6 +124,26 @@ func (s *service) GetUserByEmail(userEmail string) (*User, error) {
 	return &user, nil
 }
 
+func (s *service) GetAllTasksInDB(userEmail string) ([]*Task, error) {
+	collection := s.db.Database("test").Collection("tasks")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	filter := bson.M{"email": userEmail}
+	cursor, err := collection.Find(ctx, filter)
+	if err != nil {
+		return nil, fmt.Errorf("failed to find tasks: %w", err)
+	}
+	defer cursor.Close(ctx)
+
+	var tasks []*Task
+	if err := cursor.All(ctx, &tasks); err != nil {
+		return nil, fmt.Errorf("failed to decode tasks: %w", err)
+	}
+
+	return tasks, nil
+}
+
 func (s *service) AddATaskInDB(newTask *Task) error {
 	collection := s.db.Database("test").Collection("tasks")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -135,4 +158,33 @@ func (s *service) AddATaskInDB(newTask *Task) error {
 		newTask.ID = oid
 	}
 	return nil
+}
+
+func (s *service) GetATaskInDB(id, userEmail string) (*Task, error) {
+	collection := s.db.Database("test").Collection("tasks")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	objID, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		return nil, fmt.Errorf("invalid task ID format: %w", err)
+	}
+
+	// This filter ensures the task ID matches AND it belongs to the current user.
+	filter := bson.M{
+		"_id":   objID,
+		"email": userEmail,
+	}
+
+	var task Task
+	err = collection.FindOne(ctx, filter).Decode(&task)
+	if err != nil {
+		// Distinguish between a task not found at all and a database error.
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, nil // Task not found or not owned by the user.
+		}
+		return nil, fmt.Errorf("failed to find task: %w", err)
+	}
+
+	return &task, nil
 }

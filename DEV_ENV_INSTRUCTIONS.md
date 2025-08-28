@@ -39,7 +39,8 @@ make watch
 ## Get your profile information
 
 ```
-curl -X GET -H "Authorization: Bearer <your_jwt_token>" http://localhost:8080/protected/profile
+curl -X GET http://localhost:8080/protected/profile \
+-H "Authorization: Bearer <your_jwt_token>" 
 ```
 
 ## Add a task
@@ -49,6 +50,19 @@ curl -X POST http://localhost:8080/protected/tasks \
 -H "Content-Type: application/json" \
 -H "Authorization: Bearer <your_jwt_token>" \
 -d '{"description": "A new todo task"}'
+```
+
+## Get all tasks
+```
+curl -X GET http://localhost:8080/protected/tasks \
+-H "Authorization: Bearer <your_jwt_token>"
+```
+
+## Get a task by id
+
+```
+curl -X GET http://localhost:8080/protected/tasks/{id} \
+-H "Authorization: Bearer <your_jwt_token>" 
 ```
 
 ## Check users and task collections to see database information
