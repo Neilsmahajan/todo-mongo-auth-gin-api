@@ -122,5 +122,17 @@ func (s *service) GetUserByEmail(userEmail string) (*User, error) {
 }
 
 func (s *service) AddATaskInDB(newTask *Task) error {
+	collection := s.db.Database("test").Collection("tasks")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	result, err := collection.InsertOne(ctx, newTask)
+	if err != nil {
+		return fmt.Errorf("failed to insert task: %w", err)
+	}
+
+	if oid, ok := result.InsertedID.(primitive.ObjectID); ok {
+		newTask.ID = oid
+	}
 	return nil
 }
