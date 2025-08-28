@@ -227,32 +227,120 @@ func (s *Server) UpdateATaskHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+	userEmail := email.(string)
+
+	taskID := c.Param("id")
+
+	var input struct {
+		Description string `json:"description"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	updatedTask := &database.Task{
+		Description: input.Description,
+	}
+
+	if err := s.db.UpdateTaskInDB(taskID, userEmail, updatedTask); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Task not found or does not belong to user"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update task"})
+		return
+	}
+
+	// Fetch and return the updated task
+	task, err := s.db.GetATaskInDB(taskID, userEmail)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve updated task"})
+		return
+	}
+
+	c.JSON(http.StatusOK, task)
 }
 
+// DeleteATaskHandler deletes a single task for the logged-in user.
 func (s *Server) DeleteATaskHandler(c *gin.Context) {
 	email, exists := c.Get("user_email")
 	if !exists {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+	userEmail := email.(string)
+
+	taskID := c.Param("id")
+
+	if err := s.db.DeleteATaskInDB(taskID, userEmail); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Task not found or does not belong to user"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete task"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "Task deleted successfully"})
 }
 
+// CompleteATaskHandler marks a task as completed.
 func (s *Server) CompleteATaskHandler(c *gin.Context) {
 	email, exists := c.Get("user_email")
 	if !exists {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+	userEmail := email.(string)
+
+	taskID := c.Param("id")
+
+	if err := s.db.UpdateTaskCompletion(taskID, userEmail, true); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Task not found or does not belong to user"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to complete task"})
+		return
+	}
+
+	// Fetch and return the updated task for confirmation.
+	task, err := s.db.GetATaskInDB(taskID, userEmail)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve updated task"})
+		return
+	}
+
+	c.JSON(http.StatusOK, task)
 }
 
+// UncompleteATaskHandler marks a task as uncompleted.
 func (s *Server) UncompleteATaskHandler(c *gin.Context) {
 	email, exists := c.Get("user_email")
 	if !exists {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+	userEmail := email.(string)
+
+	taskID := c.Param("id")
+
+	if err := s.db.UpdateTaskCompletion(taskID, userEmail, false); err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "Task not found or does not belong to user"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to uncomplete task"})
+		return
+	}
+
+	// Fetch and return the updated task for confirmation.
+	task, err := s.db.GetATaskInDB(taskID, userEmail)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve updated task"})
+		return
+	}
+
+	c.JSON(http.StatusOK, task)
 }

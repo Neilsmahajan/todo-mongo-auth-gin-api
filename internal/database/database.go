@@ -22,6 +22,9 @@ type Service interface {
 	GetAllTasksInDB(string) ([]*Task, error)
 	AddATaskInDB(*Task) error
 	GetATaskInDB(string, string) (*Task, error)
+	UpdateTaskInDB(string, string, *Task) error
+	DeleteATaskInDB(string, string) error
+	UpdateTaskCompletion(string, string, bool) error
 }
 
 type service struct {
@@ -187,4 +190,100 @@ func (s *service) GetATaskInDB(id, userEmail string) (*Task, error) {
 	}
 
 	return &task, nil
+}
+
+func (s *service) UpdateTaskInDB(id, userEmail string, updatedTask *Task) error {
+	collection := s.db.Database("test").Collection("tasks")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	objID, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid task ID format: %w", err)
+	}
+
+	filter := bson.M{
+		"_id":   objID,
+		"email": userEmail,
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"description": updatedTask.Description,
+			"updated_at":  time.Now().Unix(),
+		},
+	}
+
+	// Use UpdateOne to prevent a task from being created if it doesn't exist.
+	result, err := collection.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return fmt.Errorf("failed to update task: %w", err)
+	}
+
+	if result.ModifiedCount == 0 {
+		return mongo.ErrNoDocuments // Indicates that no task was updated
+	}
+
+	return nil
+}
+
+func (s *service) DeleteATaskInDB(id, userEmail string) error {
+	collection := s.db.Database("test").Collection("tasks")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	objID, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid task ID format: %w", err)
+	}
+
+	filter := bson.M{
+		"_id":   objID,
+		"email": userEmail,
+	}
+
+	result, err := collection.DeleteOne(ctx, filter)
+	if err != nil {
+		return fmt.Errorf("failed to delete task: %w", err)
+	}
+
+	if result.DeletedCount == 0 {
+		return mongo.ErrNoDocuments // Indicates that no task was deleted
+	}
+
+	return nil
+}
+
+func (s *service) UpdateTaskCompletion(id, userEmail string, completedStatus bool) error {
+	collection := s.db.Database("test").Collection("tasks")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	objID, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		return fmt.Errorf("invalid task ID format: %w", err)
+	}
+
+	filter := bson.M{
+		"_id":   objID,
+		"email": userEmail,
+	}
+
+	update := bson.M{
+		"$set": bson.M{
+			"completed":  completedStatus,
+			"updated_at": time.Now().Unix(),
+		},
+	}
+
+	result, err := collection.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return fmt.Errorf("failed to update task completion status: %w", err)
+	}
+
+	if result.ModifiedCount == 0 {
+		return mongo.ErrNoDocuments
+	}
+
+	return nil
 }

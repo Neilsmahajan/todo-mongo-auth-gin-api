@@ -36,33 +36,63 @@ make watch
 - Navigate to [http://localhost:8080/auth/google/login](http://localhost:8080/auth/google/login)
 - Copy JWT to clipboard
 
-## Get your profile information
+## Curl command examples
+
+After you retrieved your JWT, use the following commands to hit the api routes
+
+### Get your profile information
 
 ```
 curl -X GET http://localhost:8080/protected/profile \
--H "Authorization: Bearer <your_jwt_token>" 
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>" 
 ```
 
-## Add a task
+### Add a task
 
 ```
 curl -X POST http://localhost:8080/protected/tasks \
 -H "Content-Type: application/json" \
--H "Authorization: Bearer <your_jwt_token>" \
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>" \
 -d '{"description": "A new todo task"}'
 ```
 
-## Get all tasks
+### Get all tasks
 ```
 curl -X GET http://localhost:8080/protected/tasks \
--H "Authorization: Bearer <your_jwt_token>"
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>"
 ```
 
-## Get a task by id
+### Get a task by id
 
 ```
-curl -X GET http://localhost:8080/protected/tasks/{id} \
--H "Authorization: Bearer <your_jwt_token>" 
+curl -X GET http://localhost:8080/protected/tasks/<YOUR_TASK_ID> \
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>" 
+```
+
+### Update a task
+```
+curl -X PUT http://localhost:8080/protected/tasks/<YOUR_TASK_ID> \
+-H "Content-Type: application/json" \
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>" \
+-d '{"description": "The new and improved task description"}'
+```
+
+### Delete a task
+```
+curl -X DELETE http://localhost:8080/protected/tasks/<YOUR_TASK_ID> \
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>"
+```
+
+### Complete a task
+```
+curl -X PUT http://localhost:8080/protected/tasks/<YOUR_TASK_ID>/complete \
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>"
+```
+
+### Uncomplete a task
+```
+curl -X PUT http://localhost:8080/protected/tasks/<YOUR_TASK_ID>/uncomplete \
+-H "Authorization: Bearer <YOUR_JWT_TOKEN>"
 ```
 
 ## Check users and task collections to see database information
@@ -90,3 +120,5 @@ db.users.find()
 ```
 db.tasks.find()
 ```
+
+
