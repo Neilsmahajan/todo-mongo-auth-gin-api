@@ -16,6 +16,7 @@ import (
 
 type Service interface {
 	Health() map[string]string
+	GetUserByEmail(string) (*User, error)
 	SaveOrUpdateUserInDB(map[string]any) error
 	AddATaskInDB(*Task) error
 }
@@ -105,6 +106,19 @@ func (s *service) SaveOrUpdateUserInDB(googleUser map[string]any) error {
 	}
 
 	return nil
+}
+
+func (s *service) GetUserByEmail(userEmail string) (*User, error) {
+	collection := s.db.Database("test").Collection("users")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	filter := bson.M{"email": userEmail}
+	var user User
+	if err := collection.FindOne(ctx, filter).Decode(&user); err != nil {
+		return nil, fmt.Errorf("failed to find user by email: %w", err)
+	}
+	return &user, nil
 }
 
 func (s *service) AddATaskInDB(newTask *Task) error {

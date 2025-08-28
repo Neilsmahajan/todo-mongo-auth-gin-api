@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"io"
 	"log"
 	"net/http"
@@ -14,6 +14,7 @@ import (
 	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/auth"
 	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/database"
 	"github.com/neilsmahajan/todo-mongo-auth-gin-api/internal/middleware"
+	"go.mongodb.org/mongo-driver/mongo"
 )
 
 func (s *Server) RegisterRoutes() http.Handler {
@@ -35,6 +36,7 @@ func (s *Server) RegisterRoutes() http.Handler {
 	protected := r.Group("/protected")
 	protected.Use(middleware.AuthMiddleware())
 	protected.GET("/", s.ProtectedHandler)
+	protected.GET("/profile", s.GetProfileHandler)
 	protected.GET("/tasks", s.GetAllTasksHandler)
 	protected.POST("/tasks", s.AddATaskHandler)
 	protected.GET("/tasks/{id}", s.GetATaskHandler)
@@ -117,6 +119,30 @@ func (s *Server) ProtectedHandler(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"message": "Welcome to the protected area!!!!!", "email": email})
+}
+
+func (s *Server) GetProfileHandler(c *gin.Context) {
+	email, exists := c.Get("user_email")
+	if !exists {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "User email not found in context"})
+		return
+	}
+	userEmail := email.(string)
+
+	user, err := s.db.GetUserByEmail(userEmail)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "User not found"})
+		return
+	}
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to retrieve user data"})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "User profile retrieved successfully",
+		"user":    user,
+	})
 }
 
 func (s *Server) GetAllTasksHandler(c *gin.Context) {
