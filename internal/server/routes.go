@@ -39,11 +39,11 @@ func (s *Server) RegisterRoutes() http.Handler {
 	protected.GET("/profile", s.GetProfileHandler)
 	protected.GET("/tasks", s.GetAllTasksHandler)
 	protected.POST("/tasks", s.AddATaskHandler)
-	protected.GET("/tasks/{id}", s.GetATaskHandler)
-	protected.PUT("/tasks/{id}", s.UpdateATaskHandler)
-	protected.DELETE("/tasks/{id}", s.DeleteATaskHandler)
-	protected.PUT("tasks/{id}/complete", s.CompleteATaskHandler)
-	protected.PUT("tasks/{id}/uncomplete", s.UncompleteATaskHandler)
+	protected.GET("/tasks/:id", s.GetATaskHandler)
+	protected.PUT("/tasks/:id", s.UpdateATaskHandler)
+	protected.DELETE("/tasks/:id", s.DeleteATaskHandler)
+	protected.PUT("tasks/:id/complete", s.CompleteATaskHandler)
+	protected.PUT("tasks/:id/uncomplete", s.UncompleteATaskHandler)
 	return r
 }
 
