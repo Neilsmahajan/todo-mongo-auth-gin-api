@@ -9,8 +9,19 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/mongodb"
 )
 
+// New() always sends a username and password, so the test database needs them.
+const (
+	testUser     = "test"
+	testPassword = "test"
+)
+
 func mustStartMongoContainer() (func(context.Context, ...testcontainers.TerminateOption) error, error) {
-	dbContainer, err := mongodb.Run(context.Background(), "mongo:latest")
+	dbContainer, err := mongodb.Run(
+		context.Background(),
+		"mongo:latest",
+		mongodb.WithUsername(testUser),
+		mongodb.WithPassword(testPassword),
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -27,6 +38,8 @@ func mustStartMongoContainer() (func(context.Context, ...testcontainers.Terminat
 
 	host = dbHost
 	port = dbPort.Port()
+	username = testUser
+	password = testPassword
 
 	return dbContainer.Terminate, err
 }
