@@ -7,6 +7,7 @@ import (
 
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/mongodb"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 // New() always sends a username and password, so the test database needs them.
@@ -21,6 +22,9 @@ func mustStartMongoContainer() (func(context.Context, ...testcontainers.Terminat
 		"mongo:latest",
 		mongodb.WithUsername(testUser),
 		mongodb.WithPassword(testPassword),
+		// With credentials the image starts MongoDB twice: once to create the
+		// user, then for real. Wait for the second start.
+		testcontainers.WithWaitStrategy(wait.ForLog("Waiting for connections").WithOccurrence(2)),
 	)
 	if err != nil {
 		return nil, err
